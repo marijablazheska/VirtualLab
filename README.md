@@ -14,7 +14,7 @@ This project is a Unity 3D virtual laboratory for basic experiments with substan
 
 ## Main controls
 
-The lab uses fixed equipment nameplates, a separate framed reaction board on the wall, and a pastel control console on the bench. Changing readings and reaction descriptions fit within bounded text regions; reaction messages wrap instead of extending over equipment or buttons. The scale retains its own gram display and + / - controls. The layout is built in world space for desktop, Cardboard, and Quest interaction.
+The lab uses fixed equipment nameplates, a separate framed reaction board on the wall, and speaker and reset icons above the bench. Changing readings and reaction descriptions fit within bounded text regions; reaction messages wrap instead of extending over equipment or buttons. The scale retains its own gram display and + / - controls. The layout is built in world space for desktop, Cardboard, and Quest interaction.
 
 Keyboard shortcuts:
 
@@ -26,18 +26,18 @@ Keyboard shortcuts:
 - P: pour/add measured sample
 - X: mix substances
 - H: heat the solution
-- U: activate device signal
+- U: mute or restore lab audio
 - R: reset experiment
 - V: toggle 3D Box VR preview mode
 
-The same actions are also available from the in-scene control panel.
+Use the speaker to toggle lab audio and the circular arrow to reset the experiment. Reset preserves the audio preference. The burner LCD shows the temperature in °C.
 
 ## Laboratory equipment and its role
 
-- Vaga / scale: Meri moves the filled tube onto the scale. An LCD-style display on the scale shows grams. Its + / - buttons (or Up / Down arrows) adjust the weighed sample in 0.1 g steps from 0.1 to 20 g. Dodaj pours that amount; the display returns to zero. The body stays dark gray.
-- Epruveta / test tube: receives a sample when the selected jar lifts from the shelf and pours into it. Meri moves the filled tube onto the scale; Dodaj lifts and tilts it over the cup, with a visible pouring stream.
+- Vaga / scale: Drag the filled tube onto the scale. An LCD-style display on the scale shows grams. Its + / - buttons (or Up / Down arrows) adjust the weighed sample in 0.1 g steps from 0.1 to 20 g. After pouring, the current reading clears. Colored dots beside the live reading appear after weighing and show cumulative grams per substance, including the current measured sample, until reset. The body stays dark gray.
+- Epruveta / test tube: receives a sample when the selected jar lifts from the shelf and pours into it. Drag the filled tube onto the scale; dropping it on the cup tilts it over the cup, with a visible pouring stream.
 - Casa / glassware: the main mixing vessel. Measured samples are poured from the test tube into the glassware.
-- Kolba / round-bottom flask: Zagrej pours the cup into the flask and moves the flask over the burner before heating. The cup becomes empty and reaction effects appear at the flask. Reset starts a fresh experiment after this transfer.
+- Kolba / round-bottom flask: The flask stays on its support above the burner. Drag the filled beaker onto it, press F, or dwell on the beaker in gaze mode. Transfer leaves the burner off. The cup becomes empty and reaction effects appear at the flask. Reset starts a fresh experiment after this transfer.
 - Plamenik / Bunsen burner: heats the round-bottom flask and shows a flame when active.
 - Shelf jars: contain the available substances: Kiselina, Baza, Bakar sulfat, and Karbonat.
 
@@ -46,14 +46,14 @@ The same actions are also available from the in-scene control panel.
 Use this sequence for the simulation to make sense:
 
 1. Select a substance from the shelf. Wait for the jar to fill the test tube and return.
-2. Press Meri. The filled tube moves to the scale for measurement.
-3. Press Dodaj. The tube pours into the cup and returns to its starting position.
+2. Drag the filled tube to the scale. The filled tube moves to the scale for measurement.
+3. Drag the measured tube to the beaker. The tube pours into the cup and returns to its starting position.
 4. Repeat steps 1 to 3 for a second substance.
-5. Press Mesaj. The cup swirls, then the reaction happens in the glassware.
-6. Press Zagrej if you want to heat the prepared solution in the round-bottom flask.
+5. Press the round whisk button on the shaker beneath the beaker. The cup swirls, then the reaction happens in the glassware.
+6. Transfer the beaker contents into the flask, then press the burner power switch if you want to heat the prepared solution in the round-bottom flask.
 7. Press Reset to start again.
 
-After weighing, adjust the sample with the scale's + / - buttons before pressing Dodaj. These controls support mouse and VR gaze. Tube fill level and blended cup color reflect the chosen amount; other reactions receive gram quantities in the LLM request. The built-in reaction demonstrations still use substance presence, and liquid levels are illustrative rather than density-based volume calculations.
+After weighing, adjust the sample with the scale's + / - buttons before dragging the tube to the beaker. These controls support mouse and VR gaze. Tube fill level and blended cup color reflect the chosen amount; other reactions receive gram quantities in the LLM request. The built-in reaction demonstrations still use substance presence, and liquid levels are illustrative rather than density-based volume calculations.
 
 Wait for each movement to finish before the next action. Reset can interrupt any movement and returns all equipment to its starting position. The same sequences work with keyboard, mouse, and VR gaze. The original preset measurements and simplified reaction rules are retained; heating runs those rules after the animated transfer, rather than modeling temperature-dependent chemistry.
 
@@ -62,36 +62,36 @@ Wait for each movement to finish before the next action. Reset can interrupt any
 ### Acid + Base
 
 1. Select Kiselina.
-2. Press Meri.
-3. Press Dodaj.
+2. Drag the filled tube to the scale.
+3. Drag the measured tube to the beaker.
 4. Select Baza.
-5. Press Meri.
-6. Press Dodaj.
-7. Press Mesaj.
+5. Drag the filled tube to the scale.
+6. Drag the measured tube to the beaker.
+7. Press the round whisk button on the shaker beneath the beaker.
 
 Result: neutralization reaction. The solution in the glassware changes to a light green color and a sound effect is played.
 
 ### Acid + Carbonate
 
 1. Select Kiselina.
-2. Press Meri.
-3. Press Dodaj.
+2. Drag the filled tube to the scale.
+3. Drag the measured tube to the beaker.
 4. Select Karbonat.
-5. Press Meri.
-6. Press Dodaj.
-7. Press Mesaj.
+5. Drag the filled tube to the scale.
+6. Drag the measured tube to the beaker.
+7. Press the round whisk button on the shaker beneath the beaker.
 
 Result: gas release reaction. The app shows smoke/bubbles and plays a reaction sound.
 
 ### Copper Sulfate + Base
 
 1. Select Bakar sulfat.
-2. Press Meri.
-3. Press Dodaj.
+2. Drag the filled tube to the scale.
+3. Drag the measured tube to the beaker.
 4. Select Baza.
-5. Press Meri.
-6. Press Dodaj.
-7. Press Mesaj.
+5. Drag the filled tube to the scale.
+6. Drag the measured tube to the beaker.
+7. Press the round whisk button on the shaker beneath the beaker.
 
 Result: blue precipitate-style reaction. The liquid changes to a stronger blue color and a sound effect is played.
 
@@ -106,9 +106,15 @@ The application gives feedback through:
 - flame when the Bunsen burner is active
 - liquid shown in the round-bottom flask during heating
 - generated beep/reaction sounds
-- a result message on the control panel
+- a result message on the reaction board
 
 If sound is not heard, check that the Game view audio is not muted and that the computer volume is on.
+
+## Dragging in the updated Unity source
+
+Drag a shelf jar onto the empty test tube with the mouse or Quest index trigger. A quick click or trigger tap also fills the tube. Then hold the mouse button or a Quest index trigger on the tube. Aim at the cyan marker and release when it turns green. A missed drop returns the item. Drag the filled beaker to the flask to transfer without heating. With gaze alone, dwell on the filled tube to weigh it, then on the weighed tube to pour. Practice hints use the simulation defaults and do not represent chemical formulas or real laboratory instructions.
+
+The existing APK predates these changes.
 
 ## Meta Quest 3 controller selection
 
@@ -136,7 +142,7 @@ This project satisfies the required topic by including:
 - a 3D laboratory environment
 - interactive laboratory objects
 - work with substances and simple solutions
-- measuring, adding, mixing, heating, and device activation
+- measuring, adding, mixing, heating, and audio controls
 - visual reactions such as color changes, smoke, bubbles, and flame
 - sound reactions through generated audio effects
 - observation/result messages
