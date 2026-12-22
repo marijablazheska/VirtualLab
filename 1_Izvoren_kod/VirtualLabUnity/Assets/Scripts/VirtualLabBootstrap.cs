@@ -26,6 +26,10 @@ public class VirtualLabBootstrap : MonoBehaviour
     private Material iconInk;
     private TextMesh scaleDisplay;
     private float measuredGrams;
+    private Renderer scaleScreen, bigScreen;   // LCD na vagata i golemiot ekran na zidot
+    private TextMesh bigReading, bigGoal;
+    private const float GramTolerance = .15f;  // zeleno: tocno
+    private const float GramNear = .6f;        // zolto: blisku
     private ParticleSystem smoke;      // gas inside the beaker
     private ParticleSystem bubbles;    // bubbles inside the beaker
     private ParticleSystem heatSmoke;  // vapour in the flask neck
@@ -114,7 +118,7 @@ public class VirtualLabBootstrap : MonoBehaviour
             dot.SetActive(grams > 0f);
             reading.gameObject.SetActive(grams > 0f);
             if (grams <= 0f) continue;
-            float x = -.32f + .48f * (slot % 2);
+            float x = -.37f + .46f * (slot % 2);
             float y = .076f - .152f * (slot / 2);
             dot.transform.localPosition = new Vector3(x, y, -.065f);
             reading.transform.localPosition = new Vector3(x + .235f, y, -.065f);
@@ -124,6 +128,16 @@ public class VirtualLabBootstrap : MonoBehaviour
         if (inFlask || vesselAmounts.Count > 1)
         {
             hint.text = "";
+            return;
+        }
+        if (tubeHasSample && sampleMeasured && tubeSampleKey != null)
+        {
+            float goalGrams = substances[tubeSampleKey].Grams;
+            float off = measuredGrams - goalGrams;
+            string have = "Cilj: " + goalGrams.ToString("0.0") + " g | Imas: " + measuredGrams.ToString("0.0") + " g";
+            hint.text = Mathf.Abs(off) <= GramTolerance
+                ? have + " - tocno! Povleci vo casa."
+                : have + " (" + (off > 0 ? "-" : "+") + Mathf.Abs(off).ToString("0.0") + " g)";
             return;
         }
         string first = vessel.Count > 0 ? vessel[0] : tubeSampleKey;
@@ -333,11 +347,12 @@ public class VirtualLabBootstrap : MonoBehaviour
 
         // Keep the floor surface at ground level, below the bench, with edges outside the normal view.
         CreateCube("Floor", new Vector3(.5f, -.16f, -2f), new Vector3(30f, .12f, 30f), new Color(.53f, .61f, .66f));
-        CreateCube("Back Wall", new Vector3(.5f, 2.6f, 2.8f), new Vector3(11f, 5.5f, .16f), new Color(.70f, .85f, .95f));
+        CreateCube("Back Wall", new Vector3(.5f, 3.5f, 2.8f), new Vector3(19.2f, 7.2f, .16f), new Color(.80f, .89f, .94f));
         CreateCube("Lab Bench", new Vector3(-.22f, .75f, -.2f), new Vector3(5.7f, .38f, 1.8f), new Color(.76f, .49f, .29f));
         CreateCube("Bench Front", new Vector3(-.22f, .2f, -1.15f), new Vector3(5.75f, 1f, .20f), new Color(.58f, .34f, .20f));
         // End the shelf before the reaction board, with a visible horizontal gap.
         CreateCube("Shelf", new Vector3(-1.6f, 2.95f, 2.15f), new Vector3(3.8f, .12f, .42f), new Color(.38f, .43f, .48f));
+        BuildRoom();
 
         liquidMaterial = NewMaterial(new Color(.25f, .68f, .93f, .72f));
 
@@ -390,21 +405,164 @@ public class VirtualLabBootstrap : MonoBehaviour
         FitText(title, 3.7f, .48f);
         CreateCube("Title Underline", new Vector3(-1.55f, 4.25f, 2.62f), new Vector3(3.7f, .025f, .025f), new Color(.22f, .65f, .88f));
 
-        CreateCube("Reaction Board Frame", new Vector3(2.65f, 3.53f, 2.65f), new Vector3(3.95f, 2.02f, .12f), new Color(.57f, .48f, .45f));
-        CreateCube("Reaction Board", new Vector3(2.65f, 3.53f, 2.56f), new Vector3(3.82f, 1.89f, .05f), new Color(.97f, .96f, .94f));
-        var heading = AddPanelText("Tek na reakcijata", new Vector3(2.65f, 4.32f, 2.51f), .075f, FontStyle.Bold);
+        // Tabla: pogolema (5.3 x 3.2) za cituvanje od daleku vo VR.
+        const float bx = 3.25f, by = 4.10f, bw = 5.3f, bh = 3.2f, left = .93f, tw = 4.65f;
+        float top = by + bh / 2f;
+        CreateCube("Reaction Board Frame", new Vector3(bx, by, 2.65f), new Vector3(bw, bh, .12f), new Color(.57f, .48f, .45f));
+        CreateCube("Reaction Board", new Vector3(bx, by, 2.56f), new Vector3(bw - .13f, bh - .13f, .05f), new Color(.97f, .96f, .94f));
+        var heading = AddPanelText("Tek na reakcijata", new Vector3(bx, top - .12f, 2.51f), .095f, FontStyle.Bold);
         heading.anchor = TextAnchor.UpperCenter;
-        FitText(heading, 3.4f, .32f);
-        CreateCube("Board Divider", new Vector3(2.65f, 3.94f, 2.51f), new Vector3(3.3f, .018f, .015f), new Color(.25f, .67f, .9f));
-        selectedText = AddPanelText("Izberi supstancija za pocetok.", new Vector3(.99f, 3.82f, 2.50f), .043f, FontStyle.Bold);
-        FitText(selectedText, 3.3f, .24f);
-        logText = AddPanelText("", new Vector3(.99f, 3.44f, 2.50f), .055f, FontStyle.Normal);
-        FitText(logText, 3.3f, .47f, true);
+        FitText(heading, 4.6f, .40f);
+        CreateCube("Board Divider", new Vector3(bx, top - .68f, 2.51f), new Vector3(tw, .02f, .015f), new Color(.25f, .67f, .9f));
+        selectedText = AddPanelText("Izberi supstancija za pocetok.", new Vector3(left, top - .74f, 2.50f), .05f, FontStyle.Bold);
+        FitText(selectedText, tw, .30f, true);
+        logText = AddPanelText("", new Vector3(left, top - 1.12f, 2.50f), .07f, FontStyle.Bold);
+        FitText(logText, tw, 1.35f, true);
+        CreateCube("Advice Divider", new Vector3(bx, 3.12f, 2.51f), new Vector3(tw, .012f, .015f), new Color(.72f, .76f, .80f));
 
         CreateIcons();
-        hint = AddPanelText("", new Vector3(.99f,2.92f,2.49f), .04f, FontStyle.Bold);
-        FitText(hint,3.34f,.26f);
+        hint = AddPanelText("", new Vector3(left, 3.06f, 2.49f), .05f, FontStyle.Bold);
+        FitText(hint, tw, .45f, true);
         RefreshGuide();
+    }
+
+    // Zatvorena laboratoriska soba okolu rabotnata masa (samo dekor, bez kolajderi).
+    private GameObject Decor(string name, Vector3 pos, Vector3 size, Color color)
+    {
+        var obj = CreateCube(name, pos, size, color);
+        var col = obj.GetComponent<Collider>();
+        if (col != null) Destroy(col);
+        return obj;
+    }
+
+    private void DecorBottle(string name, Vector3 pos, Vector3 scale, Color color)
+    {
+        var bottle = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        bottle.name = name;
+        bottle.transform.position = pos;
+        bottle.transform.localScale = scale;
+        bottle.GetComponent<Renderer>().material = NewMaterial(color);
+        var col = bottle.GetComponent<Collider>();
+        if (col != null) Destroy(col);
+    }
+
+    // Stol: sedishte, potpiralka i dve strani (samo dekor)
+    private void Chair(Vector3 pos, float yaw, Color color)
+    {
+        var rot = Quaternion.Euler(0f, yaw, 0f);
+        var legs = new Color(.25f, .28f, .32f);
+        void Part(Vector3 offset, Vector3 size, Color c)
+        {
+            var part = Decor("Chair", pos + rot * offset, size, c);
+            part.transform.rotation = rot;
+        }
+        Part(new Vector3(0f, .50f, 0f), new Vector3(.55f, .07f, .55f), color);      // sedishte
+        Part(new Vector3(0f, .84f, .25f), new Vector3(.55f, .60f, .05f), color);    // potpiralka
+        Part(new Vector3(-.24f, .23f, 0f), new Vector3(.05f, .46f, .45f), legs);    // levo
+        Part(new Vector3(.24f, .23f, 0f), new Vector3(.05f, .46f, .45f), legs);     // desno
+    }
+
+    private void BuildRoom()
+    {
+        var side = new Color(.88f, .91f, .94f);
+        var trim = new Color(.32f, .38f, .43f);
+        var accent = new Color(.22f, .65f, .88f);
+        var white = new Color(.96f, .97f, .98f);
+
+        // Zidovi i tavan (vnatreshni strani: x -9 / 10, z -14, y 7.1)
+        Decor("Left Wall", new Vector3(-9.1f, 3.5f, -5.6f), new Vector3(.2f, 7.2f, 17.8f), side);
+        Decor("Right Wall", new Vector3(10.1f, 3.5f, -5.6f), new Vector3(.2f, 7.2f, 17.8f), side);
+        Decor("Rear Wall", new Vector3(.5f, 3.5f, -14.1f), new Vector3(19.4f, 7.2f, .2f), side);
+        Decor("Ceiling", new Vector3(.5f, 7.2f, -5.6f), new Vector3(19.4f, .2f, 17.8f), white);
+
+        // Lajsni na dolu i akcent pas na stranicnite zidovi
+        Decor("Baseboard Back", new Vector3(.5f, .03f, 2.70f), new Vector3(19.2f, .26f, .06f), trim);
+        Decor("Baseboard Left", new Vector3(-8.97f, .03f, -5.6f), new Vector3(.06f, .26f, 17.6f), trim);
+        Decor("Baseboard Right", new Vector3(9.97f, .03f, -5.6f), new Vector3(.06f, .26f, 17.6f), trim);
+        Decor("Accent Left", new Vector3(-8.97f, 1.1f, -5.6f), new Vector3(.04f, .12f, 17.6f), accent);
+        Decor("Accent Right", new Vector3(9.97f, 1.1f, -5.6f), new Vector3(.04f, .12f, 17.6f), accent);
+        Decor("Accent Rear", new Vector3(.5f, 1.1f, -13.97f), new Vector3(19f, .12f, .04f), accent);
+
+        // Tavanski svetilki
+        foreach (float x in new[] { -4.5f, .5f, 5.5f })
+            foreach (float z in new[] { -1f, -8f })
+                Decor("Ceiling Light", new Vector3(x, 7.08f, z), new Vector3(2.4f, .04f, .9f), new Color(1f, 1f, .94f));
+
+        // Prozorci na levata strana
+        foreach (float z in new[] { -1.5f, -6.5f })
+        {
+            Decor("Window Frame", new Vector3(-8.96f, 3.9f, z), new Vector3(.06f, 2.5f, 3.1f), white);
+            Decor("Window Pane", new Vector3(-8.93f, 3.9f, z), new Vector3(.04f, 2.3f, 2.9f), new Color(.72f, .88f, 1f));
+            Decor("Window Bar V", new Vector3(-8.9f, 3.9f, z), new Vector3(.05f, 2.3f, .08f), white);
+            Decor("Window Bar H", new Vector3(-8.9f, 3.9f, z), new Vector3(.05f, .08f, 2.9f), white);
+        }
+
+        // Plakat za bezbednost na zadniot zid (levo od tablata)
+        Decor("Poster Board", new Vector3(-6.6f, 3.6f, 2.69f), new Vector3(2.6f, 3.4f, .04f), new Color(.98f, .98f, .96f));
+        Decor("Poster Header", new Vector3(-6.6f, 4.95f, 2.665f), new Vector3(2.6f, .55f, .02f), new Color(.82f, .22f, .18f));
+        var posterTitle = AddPanelText("BEZBEDNOST", new Vector3(-6.6f, 5.17f, 2.64f), .07f, FontStyle.Bold);
+        posterTitle.anchor = TextAnchor.UpperCenter;
+        posterTitle.color = Color.white;
+        FitText(posterTitle, 2.2f, .34f);
+        var posterText = AddPanelText("1. Nosi zastitni ocila\ni rakavici.\n\n2. Ne mirisaj i ne\nvkusuvaj hemikalii.\n\n3. Raboti vnimatelno\ni bavno.\n\n4. Po rabota izmij\ngi racete.",
+            new Vector3(-7.75f, 4.55f, 2.64f), .05f, FontStyle.Bold);
+        FitText(posterText, 2.3f, 2.5f);
+
+        // Orman so shishinja na desnata strana
+        Decor("Cabinet Body", new Vector3(8.2f, 1.85f, 2.4f), new Vector3(2.4f, 3.7f, .6f), new Color(.55f, .62f, .68f));
+        foreach (float x in new[] { 7.6f, 8.8f })
+        {
+            Decor("Cabinet Glass", new Vector3(x, 2.65f, 2.085f), new Vector3(1.1f, 1.8f, .03f), new Color(.80f, .92f, .98f));
+            Decor("Cabinet Door", new Vector3(x, .85f, 2.085f), new Vector3(1.1f, 1.35f, .03f), new Color(.40f, .47f, .52f));
+        }
+        Decor("Cabinet Handle", new Vector3(8.15f, 1.2f, 2.07f), new Vector3(.03f, .4f, .03f), trim);
+        Decor("Cabinet Handle", new Vector3(8.25f, 1.2f, 2.07f), new Vector3(.03f, .4f, .03f), trim);
+        DecorBottle("Cabinet Bottle", new Vector3(7.5f, 3.95f, 2.4f), new Vector3(.3f, .25f, .3f), new Color(.80f, .50f, .15f));
+        DecorBottle("Cabinet Bottle", new Vector3(8.2f, 3.95f, 2.4f), new Vector3(.3f, .25f, .3f), new Color(.30f, .65f, .40f));
+        DecorBottle("Cabinet Bottle", new Vector3(8.9f, 3.95f, 2.4f), new Vector3(.3f, .25f, .3f), new Color(.30f, .50f, .85f));
+
+        // Tepih pod rabotnata zona
+        Decor("Floor Mat", new Vector3(.5f, -.085f, -2.5f), new Vector3(13f, .03f, 7f), new Color(.34f, .41f, .46f));
+
+        // Stolovi od strani na masata (okrenati kon masata)
+        var seat = new Color(.25f, .50f, .75f);
+        Chair(new Vector3(-4.3f, -.07f, -.3f), -90f, seat);
+        Chair(new Vector3(3.8f, -.07f, -.3f), 90f, seat);
+
+        // Zidn chasovnik na zadniot zid (10:10)
+        var clock = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        clock.name = "Wall Clock";
+        clock.transform.position = new Vector3(8.2f, 5.6f, 2.67f);
+        clock.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+        clock.transform.localScale = new Vector3(.95f, .03f, .95f);
+        clock.GetComponent<Renderer>().material = NewMaterial(new Color(.97f, .97f, .95f));
+        var clockCol = clock.GetComponent<Collider>();
+        if (clockCol != null) Destroy(clockCol);
+        Decor("Clock Rim", new Vector3(8.2f, 5.6f, 2.69f), new Vector3(1.05f, 1.05f, .02f), trim);
+        foreach (var hand in new[] { (305f, .22f), (60f, .32f) })
+        {
+            float rad = hand.Item1 * Mathf.Deg2Rad;
+            var dir = new Vector3(Mathf.Sin(rad), Mathf.Cos(rad), 0f);
+            var h = Decor("Clock Hand", new Vector3(8.2f, 5.6f, 2.645f) + dir * (hand.Item2 / 2f),
+                new Vector3(.04f, hand.Item2, .01f), new Color(.1f, .1f, .12f));
+            h.transform.rotation = Quaternion.Euler(0f, 0f, -hand.Item1);
+        }
+
+        // Aparat za gasenje pozhar
+        DecorBottle("Extinguisher", new Vector3(9.7f, .3f, 2.55f), new Vector3(.28f, .4f, .28f), new Color(.85f, .15f, .12f));
+        DecorBottle("Extinguisher Top", new Vector3(9.7f, .76f, 2.55f), new Vector3(.12f, .06f, .12f), new Color(.1f, .1f, .12f));
+
+        // Dopolnitelna klupa so stakleni sadovi na left zid
+        Decor("Side Bench", new Vector3(-8.2f, .35f, -6f), new Vector3(1.4f, .9f, 6f), new Color(.76f, .49f, .29f));
+        Decor("Side Bench Top", new Vector3(-8.2f, .84f, -6f), new Vector3(1.5f, .06f, 6.1f), new Color(.58f, .34f, .20f));
+        var ware = new[]
+        {
+            new Color(.30f, .65f, .90f), new Color(.85f, .75f, .25f),
+            new Color(.35f, .75f, .45f), new Color(.80f, .40f, .40f)
+        };
+        for (int i = 0; i < ware.Length; i++)
+            DecorBottle("Side Bench Beaker", new Vector3(-8.2f, 1.07f, -4.3f - i), new Vector3(.26f, .2f, .26f), ware[i]);
+        Decor("Chemical Box", new Vector3(-8.2f, 1.02f, -8.6f), new Vector3(.6f, .3f, .5f), new Color(.88f, .78f, .55f));
     }
 
     private GameObject ConsoleBlock(Transform parent, string name, Vector3 position, Vector3 size, Color color)
@@ -581,22 +739,28 @@ public class VirtualLabBootstrap : MonoBehaviour
 
         private void SetupHeadset()
         {
-            // Rig na podot pred masata; visinata ja dava headset-ot
+            // Prirodna startna pozicija: ochite se na fiksna visina (EyeHeight) bez razlika
+            // dali sedis ili stoish, a pogledot e ramno kon sredinata na laboratorijata,
+            // pa ne treba da gledash gore-dolu. Ako e poblisku/podaleku, smeni StartZ.
+            const float EyeHeight = 2.8f;
+            const float StartX = .55f;
+            const float StartZ = -7.5f;
             var rig = new GameObject("XR Rig").transform;
-            rig.position = new Vector3(.35f, 1.35f, -5.65f);
+            rig.position = new Vector3(StartX, EyeHeight, StartZ);
             mainCamera.transform.SetParent(rig, false);
-            mainCamera.transform.localPosition = new Vector3(0f, 1.6f, 0f);
+            mainCamera.transform.localPosition = Vector3.zero;
             mainCamera.transform.localRotation = Quaternion.identity;
             mainCamera.nearClipPlane = .05f;
 
-            // Floor tracking za realna visina na glavata
+            // Device (eye-level) origin: visinata na ochite = visinata na rig-ot
             var subsystems = new List<UnityEngine.XR.XRInputSubsystem>();
             SubsystemManager.GetSubsystems(subsystems);
+            bool deviceOrigin = false;
             foreach (var s in subsystems)
-                s.TrySetTrackingOriginMode(UnityEngine.XR.TrackingOriginModeFlags.Floor);
+                if (s.TrySetTrackingOriginMode(UnityEngine.XR.TrackingOriginModeFlags.Device)) deviceOrigin = true;
 
-            if (subsystems.Count == 0 || subsystems[0].GetTrackingOriginMode() != UnityEngine.XR.TrackingOriginModeFlags.Floor)
-                rig.position += Vector3.up * 1.6f;
+            // Ako Device ne e dostapen, headset-ot meri od pod: spushti go rig-ot za prosechna visina na glava
+            if (!deviceOrigin) rig.position += Vector3.down * 1.6f;
 
             // Head tracking
             var tpd = mainCamera.gameObject.AddComponent<UnityEngine.InputSystem.XR.TrackedPoseDriver>();
@@ -747,8 +911,8 @@ public class VirtualLabBootstrap : MonoBehaviour
 
     private void CreateScale(Vector3 pos)
     {
-        const float displayWidth = .62f;
-        CreateCube("Scale", pos, new Vector3(1.76f * displayWidth, .28f, .6f), new Color(.36f, .41f, .48f));
+        const float displayWidth = .78f;
+        CreateCube("Scale", pos, new Vector3(2.0f * displayWidth, .28f, .6f), new Color(.36f, .41f, .48f));
         var tray = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         trayTarget = tray.transform;
         dropMarker = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -762,37 +926,55 @@ public class VirtualLabBootstrap : MonoBehaviour
         tray.GetComponent<Renderer>().material = NewMaterial(new Color(.36f, .41f, .48f));
 
         var controls = new GameObject("Scale Display and Controls").transform;
-        controls.position = pos + new Vector3(0f, 0f, -.302f);
-        controls.localScale = new Vector3(displayWidth, .70f, .70f);
-        var panel = CreateCube("Scale Control Housing", Vector3.zero, new Vector3(1.76f, .4f, .06f), new Color(.36f, .41f, .48f));
+        controls.position = pos + new Vector3(0f, .05f, -.302f);
+        controls.localScale = new Vector3(displayWidth, .88f, .88f);
+        var panel = CreateCube("Scale Control Housing", Vector3.zero, new Vector3(2.0f, .42f, .06f), new Color(.36f, .41f, .48f));
         panel.transform.SetParent(controls, false);
-        var screen = CreateCube("Scale LCD", new Vector3(-.12f, 0f, -.04f), new Vector3(1.44f, .33f, .025f), new Color(.63f, .72f, .61f));
+        var screen = CreateCube("Scale LCD", new Vector3(-.2f, 0f, -.04f), new Vector3(1.44f, .34f, .025f), new Color(.63f, .72f, .61f));
         screen.transform.SetParent(controls, false);
+        scaleScreen = screen.GetComponent<Renderer>();
         scaleDisplay = AddPanelText("0.0 g", Vector3.zero, .045f, FontStyle.Bold);
         scaleDisplay.transform.SetParent(controls, false);
         scaleDisplay.anchor = TextAnchor.MiddleCenter;
-        scaleDisplay.transform.localPosition = new Vector3(-.61f, 0f, -.065f);
+        scaleDisplay.transform.localPosition = new Vector3(-.67f, 0f, -.065f);
         scaleDisplay.fontStyle = FontStyle.Bold;
         scaleDisplay.color = Color.black;
-        FitText(scaleDisplay, .41f, .15f);
+        FitText(scaleDisplay, .46f, .2f);
         BuildHistory(controls);
-        CreateScaleButton(controls, "+", "scaleUp", new Vector3(.735f, .09f, -.05f));
-        CreateScaleButton(controls, "-", "scaleDown", new Vector3(.735f, -.09f, -.05f));
+        CreateScaleButton(controls, "+", "scaleUp", new Vector3(.875f, 0f, -.05f));
+        CreateScaleButton(controls, "-", "scaleDown", new Vector3(.645f, 0f, -.05f));
+        // Golem ekran na zidot nad vagata: gramovite se gledaat od daleku
+        float wx = pos.x - .5f;
+        Decor("Scale Wall Display Frame", new Vector3(wx, 1.70f, 2.66f), new Vector3(1.5f, .88f, .06f), new Color(.16f, .19f, .23f));
+        var wallLcd = Decor("Scale Wall Display", new Vector3(wx, 1.70f, 2.62f), new Vector3(1.4f, .78f, .03f), new Color(.63f, .72f, .61f));
+        bigScreen = wallLcd.GetComponent<Renderer>();
+        var wallTitle = AddPanelText("VAGA", new Vector3(wx - .64f, 2.06f, 2.59f), .12f, FontStyle.Bold);
+        FitText(wallTitle, .4f, .12f);
+        bigReading = AddPanelText("0.0 g", new Vector3(wx, 1.74f, 2.59f), .5f, FontStyle.Bold);
+        bigReading.anchor = TextAnchor.MiddleCenter;
+        bigReading.alignment = TextAlignment.Center;
+        FitText(bigReading, 1.3f, .38f);
+        bigGoal = AddPanelText("", new Vector3(wx, 1.43f, 2.59f), .2f, FontStyle.Bold);
+        bigGoal.anchor = TextAnchor.MiddleCenter;
+        bigGoal.alignment = TextAlignment.Center;
+        FitText(bigGoal, 1.3f, .15f);
         AddLabel("Vaga", new Vector3(pos.x, .60f, -1.30f));
     }
 
     private void CreateScaleButton(Transform controls, string label, string action, Vector3 position)
     {
-        var button = CreateCube("Scale " + action, position, new Vector3(.17f, .12f, .055f), new Color(.18f, .22f, .27f));
+        var button = CreateCube("Scale " + action, position, new Vector3(.21f, .30f, .07f), new Color(.18f, .22f, .27f));
         button.transform.SetParent(controls, false);
         var clickable = button.AddComponent<LabActionButton>();
         clickable.Lab = this;
         clickable.Action = action;
-        var text = AddPanelText(label, Vector3.zero, .035f, FontStyle.Bold);
+        var text = AddPanelText(label, Vector3.zero, .15f, FontStyle.Bold);
         text.transform.SetParent(controls, false);
-        text.transform.localPosition = position + new Vector3(0f, 0f, -.035f);
+        text.transform.localPosition = position + new Vector3(0f, 0f, -.045f);
         text.anchor = TextAnchor.MiddleCenter;
+        text.alignment = TextAlignment.Center;
         text.color = Color.white;
+        FitText(text, .16f, .24f);
     }
 
     private void CreateSubstanceJar(string key, Vector3 pos)
@@ -834,8 +1016,8 @@ public class VirtualLabBootstrap : MonoBehaviour
         label.transform.position = pos + plate.transform.rotation * new Vector3(0f, 0f, -.028f);
         var mesh = label.AddComponent<TextMesh>();
         mesh.text = text;
-        mesh.fontSize = 40;
-        mesh.characterSize = .044f;
+        mesh.fontSize = 96;
+        mesh.characterSize = .044f * 40f / 96f;
         mesh.anchor = TextAnchor.MiddleCenter;
         mesh.color = Color.black;
         label.transform.rotation = plate.transform.rotation;
@@ -849,8 +1031,8 @@ public class VirtualLabBootstrap : MonoBehaviour
         label.transform.rotation = Quaternion.Euler(0f, 0f, 0f);
         var mesh = label.AddComponent<TextMesh>();
         mesh.text = text;
-        mesh.fontSize = 48;
-        mesh.characterSize = size;
+        mesh.fontSize = 96;          // 2x poostra rasterizacija
+        mesh.characterSize = size * .5f; // ista goleminna na ekran
         mesh.anchor = TextAnchor.UpperLeft;
         mesh.alignment = TextAlignment.Left;
         mesh.fontStyle = style;
@@ -987,9 +1169,9 @@ public class VirtualLabBootstrap : MonoBehaviour
         yield return new WaitForSeconds(.4f);
         float grams = substances[tubeSampleKey].Grams + Random.Range(-.3f, .3f);
         measuredGrams = Mathf.Round(grams * 10f) / 10f;
+        sampleMeasured = true;
         UpdateScaleDisplay();
         UpdateSampleLevel();
-        sampleMeasured = true;
         Log("Izmereno: " + measuredGrams.ToString("0.0") + " g. +/- za kolicina, povleci vo casa.");
         animating = false;
         Beep(780f, .08f);
@@ -1091,6 +1273,12 @@ public class VirtualLabBootstrap : MonoBehaviour
         LayoutReactionLayers();
     }
 
+    // Kolku od celnata kolicina e dodadeno vo casata (1.0 = tocno)
+    private float Frac(string key)
+    {
+        return vesselAmounts.TryGetValue(key, out float g) && substances.ContainsKey(key) ? g / substances[key].Grams : 0f;
+    }
+
     private bool TryStaticReaction()
     {
         bool hasAcid = vessel.Contains("acid");
@@ -1101,6 +1289,21 @@ public class VirtualLabBootstrap : MonoBehaviour
         if (hasAcid && hasBase)
         {
             ClearReactionEffects();
+            float ratio = Frac("acid") / Mathf.Max(.01f, Frac("base"));
+            if (ratio > 1.25f)
+            {
+                UpdateBeakerLiquid(new Color(1f, .88f, .40f, .8f));
+                Log("Premnogu kiselina: ne e neutralizirano, rastvorot ostanuva kisel. Reset i probaj so tocni gramovi.");
+                PlayReactionSound("low");
+                return true;
+            }
+            if (ratio < .8f)
+            {
+                UpdateBeakerLiquid(new Color(.55f, .50f, .90f, .8f));
+                Log("Premnogu baza: ne e neutralizirano, rastvorot ostanuva bazen. Reset i probaj so tocni gramovi.");
+                PlayReactionSound("low");
+                return true;
+            }
             UpdateBeakerLiquid(new Color(.60f, .90f, .70f, .8f));
             Log("neutralizacija. Rastvorot menuva boja vo svetlo zelena i se slusa zvucen efekt.");
             PlayReactionSound("chime");
@@ -1110,17 +1313,29 @@ public class VirtualLabBootstrap : MonoBehaviour
         {
             ClearReactionEffects();
             bubbles.Play();
-            smoke.Play();
-            Log("osloboduvanje gas. Se pojavuvaat meurcinja/cad i se slusa reakcija.");
+            if (Mathf.Min(Frac("acid"), Frac("carbonate")) >= .6f)
+            {
+                smoke.Play();
+                Log("osloboduvanje gas. Se pojavuvaat meurcinja/cad i se slusa reakcija.");
+            }
+            else
+            {
+                Log("Slabo osloboduvanje gas: premalku supstanca. Reset i dodaj tocni gramovi.");
+            }
             PlayReactionSound("fizz");
             return true;
         }
         if (hasCopper && hasBase)
         {
             ClearReactionEffects();
+            float strength = Mathf.Min(Frac("copper"), Frac("base"));
+            Color deep = new Color(.02f, .12f, .65f, 1f);
+            Color light = new Color(.55f, .70f, 1f, 1f);
             UpdateBeakerLiquid(new Color(.03f, .28f, .95f, .88f));
-            ShowPrecipitate(new Color(.02f, .12f, .65f, 1f));
-            Log("formiranje sin talog. Rastvorot dobiva posilna sina boja i se slusa zvucen efekt.");
+            ShowPrecipitate(Color.Lerp(light, deep, Mathf.Clamp01((strength - .4f) / .6f)));
+            Log(strength >= .6f
+                ? "formiranje sin talog. Rastvorot dobiva posilna sina boja i se slusa zvucen efekt."
+                : "Mal sin talog: premalku supstanca. Reset i dodaj tocni gramovi.");
             PlayReactionSound("low");
             return true;
         }
@@ -1524,6 +1739,25 @@ public class VirtualLabBootstrap : MonoBehaviour
         string reading = measuredGrams.ToString("0.0") + " g";
         scaleDisplay.text = reading;
 
+        // Zeleno = tocno, zolto = blisku, crveno = daleku od celta
+        Color lcd = new Color(.63f, .72f, .61f);
+        string goalText = "";
+        if (tubeHasSample && sampleMeasured && tubeSampleKey != null)
+        {
+            float goalGrams = substances[tubeSampleKey].Grams;
+            float off = measuredGrams - goalGrams;
+            float dist = Mathf.Abs(off);
+            lcd = dist <= GramTolerance ? new Color(.45f, .85f, .45f)
+                : dist <= GramNear ? new Color(.95f, .85f, .35f)
+                : new Color(.92f, .45f, .38f);
+            goalText = "Cilj " + goalGrams.ToString("0.0") + " g" +
+                (dist <= GramTolerance ? "  -  TOCNO!" : "  (" + (off > 0 ? "-" : "+") + dist.ToString("0.0") + " g)");
+        }
+        if (scaleScreen != null) scaleScreen.material.color = lcd;
+        if (bigScreen != null) bigScreen.material.color = lcd;
+        if (bigReading != null) bigReading.text = reading;
+        if (bigGoal != null) bigGoal.text = goalText;
+
         RefreshGuide();
     }
 
@@ -1636,6 +1870,32 @@ public class LabTextBounds : MonoBehaviour
         wrap = wordWrap;
     }
 
+    private static readonly int[] WrapWidths = { 18, 22, 26, 30, 34, 38, 42, 48, 56 };
+
+    private static string WrapWords(string text, int limit)
+    {
+        var lines = new List<string>();
+        string line = "";
+        foreach (string word in text.Split(new[] { ' ', '\n', '\r', '\t' }, System.StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (line.Length > 0 && line.Length + word.Length + 1 > limit)
+            {
+                lines.Add(line);
+                line = "";
+            }
+            line += (line.Length == 0 ? "" : " ") + word;
+        }
+        if (line.Length > 0) lines.Add(line);
+        return string.Join("\n", lines);
+    }
+
+    // Scale (<= 1) that makes the text at its original size fit inside the region.
+    private float FitFactor()
+    {
+        Vector3 size = textRenderer.localBounds.size;
+        return Mathf.Min(1f, width / Mathf.Max(.001f, size.x), height / Mathf.Max(.001f, size.y));
+    }
+
     private void LateUpdate()
     {
         if (mesh == null || mesh.text == lastRendered) return;
@@ -1644,25 +1904,26 @@ public class LabTextBounds : MonoBehaviour
         {
             // Bound external reaction descriptions and errors as well as local messages.
             if (text.Length > 300) text = text.Substring(0, 297) + "...";
-            var lines = new List<string>();
-            string line = "";
-            foreach (string word in text.Split(new[] { ' ', '\n', '\r', '\t' }, System.StringSplitOptions.RemoveEmptyEntries))
+            string best = text;
+            float bestFit = -1f;
+            foreach (int limit in WrapWidths)
             {
-                if (line.Length > 0 && line.Length + word.Length + 1 > 46)
+                string candidate = WrapWords(text, limit);
+                mesh.characterSize = originalSize;
+                mesh.text = candidate;
+                float f = FitFactor();
+                // On ties prefer the wider wrap (fewer lines).
+                if (f >= bestFit - .001f)
                 {
-                    lines.Add(line);
-                    line = "";
+                    bestFit = f;
+                    best = candidate;
                 }
-                line += (line.Length == 0 ? "" : " ") + word;
             }
-            if (line.Length > 0) lines.Add(line);
-            text = string.Join("\n", lines);
+            text = best;
         }
         mesh.characterSize = originalSize;
         mesh.text = text;
-        Vector3 size = textRenderer.localBounds.size;
-        float fit = Mathf.Min(1f, width / Mathf.Max(.001f, size.x), height / Mathf.Max(.001f, size.y));
-        mesh.characterSize = originalSize * fit;
+        mesh.characterSize = originalSize * FitFactor();
         lastRendered = text;
     }
 }

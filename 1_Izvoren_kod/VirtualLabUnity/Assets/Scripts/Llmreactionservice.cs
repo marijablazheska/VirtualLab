@@ -38,9 +38,9 @@ public class LlmReactionService : MonoBehaviour
     public string ApiKey = "";
     // If you get a 404, check ai.google.dev/gemini-api/docs/models for a current model name.
     // Lighter alternative if the free quota is a problem: "gemini-3.5-flash-lite"
-    public string Model = "gemini-3.8-flash";
+    public string Model = "gemini-3.5-flash-lite";
     // Used automatically when the main model is overloaded (503) or rate limited (429)
-    public string FallbackModel = "gemini-3.5-flash-lite";
+    public string FallbackModel = "gemini-3.8-flash";
 
     // Short description of the last failure (shown on the lab panel)
     public string LastError = "";
