@@ -134,7 +134,7 @@ public class VirtualLabBootstrap : MonoBehaviour
         {
             float goalGrams = substances[tubeSampleKey].Grams;
             float off = measuredGrams - goalGrams;
-            string have = "Cilj: " + goalGrams.ToString("0.0") + " g | Imas: " + measuredGrams.ToString("0.0") + " g";
+            string have = "Cel: " + goalGrams.ToString("0.0") + " g | Imas: " + measuredGrams.ToString("0.0") + " g";
             hint.text = Mathf.Abs(off) <= GramTolerance
                 ? have + " - tocno! Povleci vo casa."
                 : have + " (" + (off > 0 ? "-" : "+") + Mathf.Abs(off).ToString("0.0") + " g)";
@@ -298,6 +298,7 @@ public class VirtualLabBootstrap : MonoBehaviour
         if (burnerOn)
         {
             temperature = Mathf.Min(95f, temperature + Time.deltaTime * 6f);
+            if (!heatSummaryShown && temperature >= 95f) ShowHeatResult(true);
             UpdateTemperature();
         }
 
@@ -696,7 +697,7 @@ public class VirtualLabBootstrap : MonoBehaviour
 
     private void CreateIcons()
     {
-        iconInk = NewGlassMaterial(new Color(.29f,.46f,.54f,.58f));
+        iconInk = NewIconMaterial(new Color(.29f,.46f,.54f,.58f));
         var sound = Icon("sound", -3.15f);
         Stroke(sound, new(-.19f,-.05f), new(-.19f,.05f), new(-.12f,.05f), new(-.025f,.15f),
             new(-.025f,-.15f), new(-.12f,-.05f), new(-.19f,-.05f));
@@ -1091,6 +1092,17 @@ public class VirtualLabBootstrap : MonoBehaviour
 
     private Material NewGlassMaterial(Color color)
     {
+        // Keep the glass pass in Android builds independently of Standard shader variants.
+        var shader = Resources.Load<Shader>("LabGlass");
+        if (shader != null && shader.isSupported)
+            return new Material(shader) { color = color };
+
+        Debug.LogWarning("LabGlass unavailable. Using transparent sprite shading for glass.");
+        return new Material(Shader.Find("Sprites/Default")) { color = color };
+    }
+
+    private Material NewIconMaterial(Color color)
+    {
         var mat = NewMaterial(color);
         mat.SetFloat("_Mode", 3f);
         mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
@@ -1279,6 +1291,69 @@ public class VirtualLabBootstrap : MonoBehaviour
         return vesselAmounts.TryGetValue(key, out float g) && substances.ContainsKey(key) ? g / substances[key].Grams : 0f;
     }
 
+    // Board-only state. A new addition invalidates the previous result.
+    private string mixedResult;
+    private bool heatSummaryShown;
+    private const string RestartHint = "Pritisni reset za nova reakcija.";
+
+    private bool CanDemonstrateHeat()
+    {
+        return vesselAmounts.Count == 2 && vesselAmounts.ContainsKey("copper") && vesselAmounts.ContainsKey("base");
+    }
+
+    private void ShowMixResult(string result, bool reaction = true)
+    {
+        mixedResult = result;
+        selectedText.text = reaction ? "Reakcijata zavrsi." : "Mesanjeto zavrsi.";
+        logText.text = result;
+        hint.text = CanDemonstrateHeat()
+            ? "Prefrli vo kolba i zagrej ili pritisni reset za nova reakcija."
+            : RestartHint;
+    }
+
+    private string FlaskSummary()
+    {
+        if (mixedResult != null) return mixedResult;
+        // Direct transfer skips the shaker. Label predictions separately from observed results.
+        if (vesselAmounts.Count == 1) return "Vo kolbata ima edna supstancija.";
+        if (vesselAmounts.Count != 2) return "Produktite na smesata ne se potvrdeni.";
+        if (vesselAmounts.ContainsKey("acid") && vesselAmounts.ContainsKey("base"))
+            return "Ocekuvana neutralizacija vo kolba. Produkti - NaCl i H2O.";
+        if (vesselAmounts.ContainsKey("acid") && vesselAmounts.ContainsKey("carbonate"))
+            return "Ocekuvana reakcija na kiselina i karbonat. Produkti - NaCl, H2O i CO2.";
+        if (CanDemonstrateHeat()) return "Se ocekuva talog od Cu(OH)2 i Na2SO4 vo rastvor.";
+        return DescribeOtherMixture("");
+    }
+
+    private void ShowHeatResult(bool stillOn)
+    {
+        heatSummaryShown = true;
+        selectedText.text = stillOn
+            ? "Zagrevanjeto zavrsi. Iskluci go plamenikot."
+            : "Zagrevanjeto zavrsi. Plamenikot e isklucen.";
+        if (CanDemonstrateHeat())
+        {
+            logText.text = "Ocekuvano termicko razlozuvanje na Cu(OH)2. Produkti - bakar(II) oksid (CuO) i voda (H2O). Na2SO4 ostanuva vo rastvor.";
+            hint.text = "Reakcijata zavrsi. " + RestartHint;
+        }
+        else
+        {
+            logText.text = FlaskSummary() + " Simulacijata ne prikazuva novi produkti od zagrevanjeto.";
+            hint.text = RestartHint;
+        }
+    }
+
+    private string DescribeOtherMixture(string description)
+    {
+        if (vesselAmounts.Count == 1)
+            return "Ista supstancija. Nema novi produkti.";
+        if (vesselAmounts.Count == 2 && vesselAmounts.ContainsKey("copper") && vesselAmounts.ContainsKey("carbonate"))
+            return "Talozenje. Se ocekuvaat bazen bakar karbonat, natrium sulfat (Na2SO4) i jaglerod dioksid (CO2).";
+        if (vesselAmounts.Count == 2)
+            return "Pri mesanje vo razreden rastvor nema neto hemiska reakcija i ne se dobivaat novi produkti.";
+        return description;
+    }
+
     private bool TryStaticReaction()
     {
         bool hasAcid = vessel.Contains("acid");
@@ -1293,19 +1368,19 @@ public class VirtualLabBootstrap : MonoBehaviour
             if (ratio > 1.25f)
             {
                 UpdateBeakerLiquid(new Color(1f, .88f, .40f, .8f));
-                Log("Premnogu kiselina: ne e neutralizirano, rastvorot ostanuva kisel. Reset i probaj so tocni gramovi.");
+                ShowMixResult("Delumna neutralizacija. Se dobivaat natrium hlorid (NaCl) i voda (H2O). Rastvorot ostanuva kisel.");
                 PlayReactionSound("low");
                 return true;
             }
             if (ratio < .8f)
             {
                 UpdateBeakerLiquid(new Color(.55f, .50f, .90f, .8f));
-                Log("Premnogu baza: ne e neutralizirano, rastvorot ostanuva bazen. Reset i probaj so tocni gramovi.");
+                ShowMixResult("Delumna neutralizacija. Se dobivaat natrium hlorid (NaCl) i voda (H2O). Rastvorot ostanuva bazen.");
                 PlayReactionSound("low");
                 return true;
             }
             UpdateBeakerLiquid(new Color(.60f, .90f, .70f, .8f));
-            Log("neutralizacija. Rastvorot menuva boja vo svetlo zelena i se slusa zvucen efekt.");
+            ShowMixResult("Neutralizacija. Se dobivaat natrium hlorid (NaCl) i voda (H2O). Rastvorot stanuva svetlozelen.");
             PlayReactionSound("chime");
             return true;
         }
@@ -1316,11 +1391,11 @@ public class VirtualLabBootstrap : MonoBehaviour
             if (Mathf.Min(Frac("acid"), Frac("carbonate")) >= .6f)
             {
                 smoke.Play();
-                Log("osloboduvanje gas. Se pojavuvaat meurcinja/cad i se slusa reakcija.");
+                ShowMixResult("Kiselina i karbonat. Se dobivaat natrium hlorid (NaCl), voda (H2O) i meurcinja od jaglerod dioksid (CO2).");
             }
             else
             {
-                Log("Slabo osloboduvanje gas: premalku supstanca. Reset i dodaj tocni gramovi.");
+                ShowMixResult("Kiselina i karbonat. Se dobivaat natrium hlorid (NaCl), voda (H2O) i malku jaglerod dioksid (CO2).");
             }
             PlayReactionSound("fizz");
             return true;
@@ -1333,9 +1408,8 @@ public class VirtualLabBootstrap : MonoBehaviour
             Color light = new Color(.55f, .70f, 1f, 1f);
             UpdateBeakerLiquid(new Color(.03f, .28f, .95f, .88f));
             ShowPrecipitate(Color.Lerp(light, deep, Mathf.Clamp01((strength - .4f) / .6f)));
-            Log(strength >= .6f
-                ? "formiranje sin talog. Rastvorot dobiva posilna sina boja i se slusa zvucen efekt."
-                : "Mal sin talog: premalku supstanca. Reset i dodaj tocni gramovi.");
+            ShowMixResult((strength >= .6f ? "Sin talog" : "Malku sin talog") +
+                " od bakar(II) hidroksid (Cu(OH)2). Vo rastvorot ostanuva natrium sulfat (Na2SO4).");
             PlayReactionSound("low");
             return true;
         }
@@ -1388,7 +1462,8 @@ public class VirtualLabBootstrap : MonoBehaviour
 
         PlayReactionSound(r.sound);
 
-        Log(r.description);
+        bool formsPrecipitate = vesselAmounts.ContainsKey("copper") && vesselAmounts.ContainsKey("carbonate");
+        ShowMixResult(DescribeOtherMixture(r.description), formsPrecipitate);
     }
 
     private void ToggleHeat()
@@ -1413,14 +1488,23 @@ public class VirtualLabBootstrap : MonoBehaviour
             UpdateFlaskLiquid(Color.Lerp(currentLiquidColor, new Color(1f, .48f, .12f, .82f), .25f));
             temperature = Mathf.Max(temperature, 55f);
             UpdateTemperature();
-            Log("Rastvorot od casa e prenesen vo kolba. Plamenikot ja zagreva kolbata.");
+            heatSummaryShown = false;
+            selectedText.text = "Zagrevanjeto e vo tek.";
+            logText.text = FlaskSummary();
+            hint.text = "Sledi ja temperaturata na plamenikot.";
             heatSmoke.Play();
             Beep(240f, .16f);
         }
         else
         {
             heatSmoke.Stop();
-            Log("Plamenikot e isklucen. Kolbata prestanuva da se zagreva.");
+            if (temperature >= 95f) ShowHeatResult(false);
+            else
+            {
+                selectedText.text = "Zagrevanjeto e prekinato.";
+                logText.text = FlaskSummary();
+                hint.text = "Prodolzi so zagrevanje ili pritisni reset za nova reakcija.";
+            }
             Beep(180f, .08f);
         }
     }
@@ -1495,7 +1579,9 @@ public class VirtualLabBootstrap : MonoBehaviour
         precipitateRenderer.transform.SetParent(flaskRig, true);
         precipitateRenderer.transform.position = flaskRig.position + new Vector3(0f, -.22f, 0f);
         animating = false;
-        Log("Preneseno vo kolba. Vkluci go plamenikot za zagrevanje.");
+        selectedText.text = "Preneseno vo kolba.";
+        logText.text = mixedResult ?? "Sodrzinata e vo kolbata.";
+        hint.text = CanDemonstrateHeat() ? "Vkluci go plamenikot ili pritisni reset za nova reakcija." : RestartHint;
     }
 
     public void PourIntoFlask()
@@ -1549,6 +1635,8 @@ public class VirtualLabBootstrap : MonoBehaviour
         precipitateRenderer.transform.position = beakerHome + new Vector3(0f, -.37f, 0f);
         vessel.Clear();
         vesselAmounts.Clear();
+        mixedResult = null;
+        heatSummaryShown = false;
         selectedKey = null;
         tubeSampleKey = null;
         tubeHasSample = false;
@@ -1588,6 +1676,7 @@ public class VirtualLabBootstrap : MonoBehaviour
     private void AddBeakerLayer(Color color, float grams)
     {
         if (grams <= 0f) return;
+        mixedResult = null;
         layerColors.Add(color);
         layerAmounts.Add(grams);
         currentLiquidColor = MixColors();
@@ -1750,7 +1839,7 @@ public class VirtualLabBootstrap : MonoBehaviour
             lcd = dist <= GramTolerance ? new Color(.45f, .85f, .45f)
                 : dist <= GramNear ? new Color(.95f, .85f, .35f)
                 : new Color(.92f, .45f, .38f);
-            goalText = "Cilj " + goalGrams.ToString("0.0") + " g" +
+            goalText = "Cel " + goalGrams.ToString("0.0") + " g" +
                 (dist <= GramTolerance ? "  -  TOCNO!" : "  (" + (off > 0 ? "-" : "+") + dist.ToString("0.0") + " g)");
         }
         if (scaleScreen != null) scaleScreen.material.color = lcd;
