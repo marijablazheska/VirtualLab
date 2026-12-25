@@ -745,7 +745,7 @@ public class VirtualLabBootstrap : MonoBehaviour
             // pa ne treba da gledash gore-dolu. Ako e poblisku/podaleku, smeni StartZ.
             const float EyeHeight = 2.8f;
             const float StartX = .55f;
-            const float StartZ = -7.5f;
+            const float StartZ = -6.5f;
             var rig = new GameObject("XR Rig").transform;
             rig.position = new Vector3(StartX, EyeHeight, StartZ);
             mainCamera.transform.SetParent(rig, false);
